@@ -8,6 +8,8 @@
 #include <linux/ptrace.h>
 #include <deque>
 #include <algorithm>
+#include <vector>
+#include <utility>
 
 // ensure -p options are spelled exactly
 enum class Policy { NONE, FIFO, LRU, CLOCK, LFU };
@@ -27,7 +29,7 @@ bool parse_policy(const std::string &name, Policy &out) {
     return true;
   }
   
-  if (name == "LFU") {
+  if (name == "lfu") {
     out = Policy::LFU;
     return true;
   }
@@ -49,6 +51,31 @@ bool fifo_page_fault(unsigned long long page_num, int max_pages, std::deque<unsi
   frames.push_back(page_num);
   return true;
 }
+// LFU page replacement: return true if page_num causes a page fault
+// frames holds (page, reference count) for each page in memory, oldest page first
+bool lfu_page_fault(unsigned long long page_num, int max_pages, std::vector<std::pair<unsigned long long, unsigned long long>> &frames) {
+  // page in memory, no page fault - just count the reference
+  for (auto &f : frames) {
+    if (f.first == page_num) {
+      f.second++;
+      return false;
+    }
+  }
+
+  // page fault - evict the least frequently used page when all allocated pages in use
+  // (min_element returns the first minimum, so ties go to the oldest page)
+  if ((int) frames.size() >= max_pages) {
+    auto victim = std::min_element(frames.begin(), frames.end(),
+                                   [](const std::pair<unsigned long long, unsigned long long> &a,
+                                      const std::pair<unsigned long long, unsigned long long> &b) {
+                                     return a.second < b.second;
+                                   });
+    frames.erase(victim);
+  }
+  frames.push_back(std::make_pair(page_num, 1ULL));
+  return true;
+}
+
 int main(int argc, char* argv[]) {
     // options
     int max_pages = 10;
@@ -75,13 +102,13 @@ int main(int argc, char* argv[]) {
                 quiet = true;
                 break;
             default:
-                std::cerr << "Usage: " << argv[0] << " -p: fifo,lfu,clock,lru; -n: max page alloc.; -v: verbose; -q: quiet mode command" << std::endl;
+                std::cerr << "Usage: " << argv[0] << " -p: fifo,lru,clock,lfu; -n: max page alloc.; -v: verbose; -q: quiet mode command" << std::endl;
                 return 1;
         }
     }
     if (policy == Policy::NONE) {
-      std::cerr << "Missing -p policy (fifo, lru, clock, lfu)" << std::endl;
-      return 1;
+        std::cerr << "Missing -p policy (fifo, lru, clock, lfu)" << std::endl;
+        return 1;
     }
     if (optind >= argc) {
         std::cerr << "Missing command to trace" << std::endl;
@@ -100,6 +127,7 @@ int main(int argc, char* argv[]) {
         unsigned long long cur_page = 0;
         unsigned long long pgfault = 0; // num. page faults so far
         std::deque<unsigned long long> fifo_frames; // pages in memory (fifo)
+        std::vector<std::pair<unsigned long long, unsigned long long>> lfu_frames; // pages in memory + reference counts (lfu)
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
         perror("After first wait in parent");
@@ -123,7 +151,18 @@ int main(int argc, char* argv[]) {
             unsigned long long mem_addr = regs.rip;
             unsigned long long page_num = mem_addr >> PAGE_SHIFT;
             mref++;
-            if (policy == Policy::FIFO && fifo_page_fault(page_num, max_pages, fifo_frames)) {
+            bool page_fault = false;
+            switch (policy) {
+                case Policy::FIFO:
+                    page_fault = fifo_page_fault(page_num, max_pages, fifo_frames);
+                    break;
+                case Policy::LFU:
+                    page_fault = lfu_page_fault(page_num, max_pages, lfu_frames);
+                    break;
+                default:
+                    break;
+            }
+            if (page_fault) {
               pgfault++;
             }
             if (!quiet) {
