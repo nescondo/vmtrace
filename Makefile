@@ -57,10 +57,10 @@ RM = /usr/bin/cmake -E rm -f
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /home/escondon/operating_systems/vmtrace
+CMAKE_SOURCE_DIR = /home/escondon/vmtrace
 
 # The top-level build directory on which CMake was run.
-CMAKE_BINARY_DIR = /home/escondon/operating_systems/vmtrace
+CMAKE_BINARY_DIR = /home/escondon/vmtrace
 
 #=============================================================================
 # Targets provided globally by CMake.
@@ -87,9 +87,9 @@ rebuild_cache/fast: rebuild_cache
 
 # The main all target
 all: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/escondon/operating_systems/vmtrace/CMakeFiles /home/escondon/operating_systems/vmtrace//CMakeFiles/progress.marks
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/escondon/vmtrace/CMakeFiles /home/escondon/vmtrace//CMakeFiles/progress.marks
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 all
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/escondon/operating_systems/vmtrace/CMakeFiles 0
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/escondon/vmtrace/CMakeFiles 0
 .PHONY : all
 
 # The main clean target
