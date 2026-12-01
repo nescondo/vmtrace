@@ -1,0 +1,17 @@
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+DartConfiguration.tcl
+Testing/
+install_manifest.txt
+compile_commands.json
+_deps/
+
+build/
+cmake-build-*/
+
+*.o
+
+.idea/
+.vscode/
