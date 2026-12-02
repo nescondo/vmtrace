@@ -51,6 +51,26 @@ bool fifo_page_fault(unsigned long long page_num, int max_pages, std::deque<unsi
   frames.push_back(page_num);
   return true;
 }
+
+// LRU page replacement: return true if page_num causes a page fault
+// same as FIFO, but evict first frame/page in memory (lru) AND set MRU when used
+bool lru_page_fault(unsigned long long page_num, int max_pages, std::deque<unsigned long long> &frames) {
+  auto it = std::find(frames.begin(), frames.end(), page_num);
+  // page in memory, no page fault, move it to back (mru)
+  if (it != frames.end()) {
+    frames.erase(it);
+    frames.push_back(page_num);
+    return false;
+  }
+  
+  // page fault - evict lru (front) when memory is full
+  if ((int) frames.size() >= max_pages) {
+    frames.pop_front();
+  }
+  frames.push_back(page_num);
+  return true;
+}
+
 // LFU page replacement: return true if page_num causes a page fault
 // frames holds (page, reference count) for each page in memory, oldest page first
 bool lfu_page_fault(unsigned long long page_num, int max_pages, std::vector<std::pair<unsigned long long, unsigned long long>> &frames) {
@@ -156,6 +176,7 @@ int main(int argc, char* argv[]) {
         unsigned long long cur_page = 0;
         unsigned long long pgfault = 0; // num. page faults so far
         std::deque<unsigned long long> fifo_frames; // pages in memory (fifo)
+        std::deque<unsigned long long> lru_frames; // pages in memory (lru)
         std::vector<std::pair<unsigned long long, unsigned long long>> lfu_frames; // pages in memory + reference counts (lfu)
         std::vector<std::pair<unsigned long long, bool>> clock_frames; // pages in memory + reference bits (clock)
         int clock_hand = 0; // next slot the clock hand examines
@@ -186,6 +207,9 @@ int main(int argc, char* argv[]) {
             switch (policy) {
                 case Policy::FIFO:
                     page_fault = fifo_page_fault(page_num, max_pages, fifo_frames);
+                    break;
+                case Policy::LRU:
+                    page_fault = lru_page_fault(page_num, max_pages, lru_frames);
                     break;
                 case Policy::CLOCK:
                     page_fault = clock_page_fault(page_num, max_pages, clock_frames, clock_hand);
