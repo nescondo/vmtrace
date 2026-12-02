@@ -76,6 +76,35 @@ bool lfu_page_fault(unsigned long long page_num, int max_pages, std::vector<std:
   return true;
 }
 
+// clock (second chance) page replacement: return true if page_num causes a page fault
+// frames holds (page, reference bit) for each page in memory, hand is the clock hand, aka next slot
+bool clock_page_fault(unsigned long long page_num, int max_pages, std::vector<std::pair<unsigned long long, bool>> &frames, int &hand) {
+  // page in memory, no page fault - set ref. bit
+  for (auto &f : frames) {
+    if (f.first == page_num) {
+      f.second = true;
+      return false;
+    }
+  }
+
+  // page fault - free slot available, no eviction needed
+  if ((int) frames.size() < max_pages) {
+    frames.push_back(std::make_pair(page_num, true));
+    hand = frames.size() % max_pages;
+    return true;
+  }
+
+  // page fault - all allocated pages in use: advance the hand, gives page w/ ref. bit second chance
+  while (frames[hand].second) {
+    frames[hand].second = false;
+    hand = (hand + 1) % max_pages;
+  }
+  // evict the page under the hand and put the new page in its slot
+  frames[hand] = std::make_pair(page_num, true);
+  hand = (hand + 1) % max_pages;
+  return true;
+}
+
 int main(int argc, char* argv[]) {
     // options
     int max_pages = 10;
@@ -128,6 +157,8 @@ int main(int argc, char* argv[]) {
         unsigned long long pgfault = 0; // num. page faults so far
         std::deque<unsigned long long> fifo_frames; // pages in memory (fifo)
         std::vector<std::pair<unsigned long long, unsigned long long>> lfu_frames; // pages in memory + reference counts (lfu)
+        std::vector<std::pair<unsigned long long, bool>> clock_frames; // pages in memory + reference bits (clock)
+        int clock_hand = 0; // next slot the clock hand examines
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
         perror("After first wait in parent");
@@ -155,6 +186,9 @@ int main(int argc, char* argv[]) {
             switch (policy) {
                 case Policy::FIFO:
                     page_fault = fifo_page_fault(page_num, max_pages, fifo_frames);
+                    break;
+                case Policy::CLOCK:
+                    page_fault = clock_page_fault(page_num, max_pages, clock_frames, clock_hand);
                     break;
                 case Policy::LFU:
                     page_fault = lfu_page_fault(page_num, max_pages, lfu_frames);
