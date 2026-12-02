@@ -143,6 +143,10 @@ int main(int argc, char* argv[]) {
                 break;
             case 'n':
                 max_pages = std::stoi(optarg);
+                if (max_pages < 1) {
+                  std::cerr << "Page allocation must be at least 1" << std::endl;
+                  return 1;
+                }
                 break;
             case 'v':
                 verbose = true;
@@ -225,16 +229,20 @@ int main(int argc, char* argv[]) {
             }
             if (!quiet) {
                 if (page_num != cur_page) {
-                    std::printf("[%llu] At: %llx Page: %llx\n", mref, mem_addr, page_num);
+                    std::printf("[%llu/%llu] At: %llx Page: %llx\n", mref, pgfault, mem_addr, page_num);
                     cur_page = page_num;
                 }
                 else if (verbose)
-                    std::printf("[%llu] At: %llx\n", mref, mem_addr);
+                    std::printf("[%llu/%llu] At: %llx\n", mref, pgfault, mem_addr);
+            }
+            else if (page_fault && !quiet) {
+              // quiet mode: only show page faults
+              std::printf("Page Fault #%llu at %llx\n", pgfault, page_num);
             }
             // Continue tracing to the next system call of the child process
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
         }
-        std::printf("Page Allocation: %d, RefCount: %llu, Page Faults %llu (%.4f%%)\n", max_pages, mref, pgfault, mref ? 100.0 * pgfault / mref : 0.0);
+        std::printf("Page Allocation: %d, RefCount: %llu, Page Faults: %llu (%.4f%%)\n", max_pages, mref, pgfault, mref ? 100.0 * pgfault / mref : 0.0);
         std::cout << "From Parent" << std::endl;
     }
     return 0;
