@@ -142,7 +142,18 @@ int main(int argc, char* argv[]) {
                 }
                 break;
             case 'n':
-                max_pages = std::stoi(optarg);
+                try {
+                  size_t sizeUsed;
+                  max_pages = std::stoi(optarg, &sizeUsed);
+                  if (sizeUsed != std::string(optarg).size()) {
+                    // trailing chars.
+                    throw std::invalid_argument("trailing characters");
+                  }
+                } catch (const std::exception &) {
+                  // not a number
+                  std::cerr << "Page allocation must be a number" << std::endl;
+                  return 1;
+                }
                 if (max_pages < 1) {
                   std::cerr << "Page allocation must be at least 1" << std::endl;
                   return 1;
