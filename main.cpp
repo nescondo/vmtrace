@@ -197,22 +197,21 @@ int main(int argc, char* argv[]) {
         int clock_hand = 0; // next slot the clock hand examines
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
-        perror("After first wait in parent");
+        //perror("After first wait in parent");
         ptrace((__ptrace_request) PTRACE_SETOPTIONS, ch_pid, nullptr, PTRACE_O_TRACESYSGOOD);
-        perror("After PTRACE_SETOPTIONS");
+        //perror("After PTRACE_SETOPTIONS");
         // Start tracing at the (first) system call of the child process
         ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
-        perror("After PTRACE_SYSCALL");
+        //perror("After PTRACE_SYSCALL");
         while(true) {
             pid_t who = wait(nullptr);
             if (errno)
                 perror("After parent wait in loop");
             if (who == -1 || errno) break;
             // Get information about the current system call
-            // get the CPU registers of the child (rip = addr. of next instruction)
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, nullptr, &regs);
             if (errno)
-                perror("After GET_SYSCALL_INFO");
+                //perror("After GET_SYSCALL_INFO");
             if (errno) break;
             // get virtual page # from instruction addr
             unsigned long long mem_addr = regs.rip;
@@ -246,15 +245,10 @@ int main(int argc, char* argv[]) {
                 else if (verbose)
                     std::printf("[%llu/%llu] At: %llx\n", mref, pgfault, mem_addr);
             }
-            else if (page_fault && quiet) {
-              // quiet mode: only show page faults
-              std::printf("Page Fault #%llu at %llx\n", pgfault, page_num);
-            }
             // Continue tracing to the next system call of the child process
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
         }
         std::printf("Page Allocation: %d, RefCount: %llu, Page Faults: %llu (%.4f%%)\n", max_pages, mref, pgfault, mref ? 100.0 * pgfault / mref : 0.0);
-        std::cout << "From Parent" << std::endl;
     }
     return 0;
 }
