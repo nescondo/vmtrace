@@ -244,6 +244,10 @@ int main(int argc, char* argv[]) {
                 }
                 else if (verbose)
                     std::printf("[%llu/%llu] At: %llx\n", mref, pgfault, mem_addr);
+            } 
+            else if (page_fault && quiet) {
+              // quiet mode: only show page faults
+              std::printf("Page Fault #%llu at %llx\n", pgfault, page_num);
             }
             // Continue tracing to the next system call of the child process
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
